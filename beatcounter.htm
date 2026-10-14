@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<!-- site-only:start -->
+<link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
+
+<!-- Google Analytics 4, measurement ID G-HXVQ7H6KQ1 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-HXVQ7H6KQ1"></script>
+<script>
+	window.dataLayer = window.dataLayer || [];
+	function gtag(){ dataLayer.push(arguments); }
+	gtag('js', new Date());
+	gtag('config', 'G-HXVQ7H6KQ1');
+</script>
+<!-- site-only:end -->
+
+<title>KONEY BEATCOUNTER</title>
+<meta name="description" content="Tap tempo BPM counter with a 16-step sequencer display, after Beatific, Dan Cannon's 1996 Amiga BPM counter. Hit RETURN on each beat, ESC to stop." />
+<meta name="keywords" content="bpm counter, tap tempo, beat counter, bpm, beatmatching, dj tools, step sequencer, tr-808, amiga, aminet, beatific, industrial hardcore, techno, koney" />
+<meta name="author" content="KONEY" />
+
+<meta property="og:locale" content="en_GB" />
+<meta property="og:title" content="KONEY BEATCOUNTER" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://www.koney.org/beatcounter.htm" />
+<meta property="og:image" content="https://www.koney.org/images/KONEY_LOGO_HOMEPAGE.png" />
+<meta property="og:site_name" content="INDUSTRIAL HARDCORE TECHNO" />
+<meta property="og:description" content="Tap tempo BPM counter with a 16-step sequencer display, after Beatific, Dan Cannon's 1996 Amiga BPM counter. Hit RETURN on each beat, ESC to stop." />
+<meta property="fb:admins" content="709501872" />
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap');
+
+/* ==============================================================
+	BEATCOUNTER — tap tempo counter
+
+	Panel styling after a classic 1980 rhythm composer faceplate:
+	dark chassis, hairline label boxes, an orange rule, and sixteen
+	moulded step keys grouped four-and-four.
+	============================================================== */
+
+/* ---------------------------------------------------------------
+	TOKENS
+	--------------------------------------------------------------- */
+
+:root{
+	/* chassis */
+	--chassis-top:  #2c2c2f;
+	--chassis-bot:  #202023;
+	--chassis-edge: #111113;
+	--hairline:     #9a978f;  /* the thin light rules that box a section */
+	--ink:          #e6e2d8;
+	--ink-dim:      #96938b;
+	--orange:       #e8621f;  /* the accent rule and the wordmark */
+	--lcd-ink:      #efe9dc;
+
+	--sub-panel-top: #9d9b93;
+	--sub-panel-bot: #83817a;
+
+	/* key plastic */
+	--key-red:    #ea4230;
+	--key-orange: #ef8322;
+	--key-yellow: #e7d64b;
+	--key-ivory:  #ece5d2;
+	--key-tan:    #dfa15f;  /* TAP */
+	--key-cream:  #efe8d8;  /* START/STOP */
+
+	/* lamps */
+	--led-red: #ff2f22;
+	--led-off: #52201a;     /* unlit reads as dark maroon on every key */
+
+	/* key relief, desktop only - both measured off the reference photo,
+		as fractions of the key's height */
+	--shelf: 44%;    /* where the moulded step falls */
+	--lamp-y: 17.5%; /* centre of the lamp on the shelf */
+
+	--brand: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+	--panel-face: Tahoma, Verdana, Geneva, "DejaVu Sans", sans-serif;
+}
+
+/* ---------------------------------------------------------------
+	MOULDED PLASTIC
+	Every key face - step keys and control keys alike - is lit the
+	same way off whatever --key its element carries.
+
+	This has to be a shared rule, not a custom property holding the
+	gradient: var() inside a custom property is substituted where that
+	property is DECLARED, so a --plastic on :root would resolve --key
+	against :root (where it does not exist) and inherit down as the
+	guaranteed-invalid value, leaving every key face transparent.
+	--------------------------------------------------------------- */
+
+.step__key,
+.ctrl{
+	background:linear-gradient(
+		180deg,
+		color-mix(in srgb, #fff 28%, var(--key)) 0%,
+		var(--key) 15%,
+		var(--key) 63%,
+		color-mix(in srgb, #000 19%, var(--key)) 100%);
+}
+
+/* ---------------------------------------------------------------
+	PAGE
+	--------------------------------------------------------------- */
+
+*, *::before, *::after{ box-sizing:border-box; }
+
+html{ height:100%; }
+
+body{
+	margin:0;
+	min-height:100dvh;
+	padding:clamp(12px, 3vw, 34px);
+	display:flex;
+	align-items:center;
+	justify-content:center;
+	background:radial-gradient(120% 90% at 50% 0%, #232326 0%, #0d0d0e 70%), #0d0d0e;
+	color:var(--ink);
+	font-family:var(--panel-face);
+	-webkit-font-smoothing:antialiased;
+	-webkit-tap-highlight-color:transparent;
+}
+
+/* ---------------------------------------------------------------
+	CHASSIS
+	--------------------------------------------------------------- */
+
+.unit{
+	position:relative;
+	width:100%;
+	max-width:1060px;
+	padding:clamp(20px, 3vw, 34px) clamp(16px, 2.6vw, 30px) clamp(18px, 2.6vw, 28px);
+	background:linear-gradient(180deg, var(--chassis-top), var(--chassis-bot));
+	border:1px solid var(--chassis-edge);
+	border-radius:10px;
+	box-shadow:
+		0 26px 70px rgba(0,0,0,.66),
+		inset 0 1px 0 rgba(255,255,255,.07),
+		inset 0 -2px 0 rgba(0,0,0,.6);
+}
+
+.screw{
+	position:absolute;
+	width:11px;
+	height:11px;
+	border-radius:50%;
+	background:radial-gradient(circle at 34% 28%, #75757a, #34343a 58%, #17171a);
+	box-shadow:inset 0 1px 1px rgba(255,255,255,.28), 0 1px 2px rgba(0,0,0,.7);
+}
+
+.screw::after{
+	content:"";
+	position:absolute;
+	inset:0;
+	margin:auto;
+	width:62%;
+	height:1.5px;
+	border-radius:1px;
+	background:rgba(0,0,0,.6);
+	transform:rotate(34deg);
+}
+
+.screw--tl{ top:9px; left:9px; }
+.screw--tr{ top:9px; right:9px; }
+.screw--bl{ bottom:9px; left:9px; }
+.screw--br{ bottom:9px; right:9px; }
+
+/* the maker's badge sits top right on the original */
+.unit__head{
+	display:flex;
+	align-items:flex-end;
+	justify-content:flex-end;
+	padding:0 4px clamp(12px, 1.8vw, 18px) 4px;
+}
+
+.brand{
+	font-family:var(--brand);
+	font-size:clamp(20px, 3.4vw, 34px);
+	font-weight:700;
+	letter-spacing:-.005em;
+	line-height:1;
+	color:var(--orange);
+}
+
+/* ---------------------------------------------------------------
+	BPM READOUT
+	--------------------------------------------------------------- */
+
+.readout{
+	display:flex;
+	align-items:center;
+	gap:clamp(12px, 2vw, 22px);
+	padding:clamp(11px, 1.7vw, 17px) clamp(13px, 2vw, 20px);
+	background:linear-gradient(180deg, #080809, #101011);
+	border:1px solid var(--hairline);
+	border-radius:3px;
+	box-shadow:inset 0 3px 14px rgba(0,0,0,.92);
+}
+
+.readout__value{
+	font-family:var(--brand);
+	font-size:clamp(46px, 11vw, 76px);
+	font-weight:700;
+	line-height:.84;
+	font-variant-numeric:tabular-nums;
+	min-width:2.6ch;
+	text-align:right;
+	align-self:baseline;
+	color:var(--readout-ink);
+	transition:color .18s linear;
+}
+
+.readout__unit{
+	/* half the size of the value it labels, sat on the same baseline */
+	align-self:baseline;
+	font-size:clamp(23px, 5.5vw, 38px);
+	font-weight:600;
+	font-variant-caps:small-caps;
+	letter-spacing:.14em;
+	color:var(--readout-ink);
+	opacity:.7;
+	transition:color .18s linear;
+}
+
+.readout__meta{
+	margin-left:auto;
+	display:flex;
+	flex-direction:column;
+	align-items:flex-end;
+	gap:5px;
+	font-size:clamp(9px, 1.15vw, 11.5px);
+	font-weight:500;
+	letter-spacing:.14em;
+	white-space:nowrap;
+	color:var(--ink-dim);
+}
+
+.readout__state{
+	padding:2px 8px 1px;
+	border:1px solid #4a4a4d;
+	border-radius:2px;
+	font-variant-caps:small-caps;
+	letter-spacing:.1em;
+	color:var(--lcd-ink);
+}
+
+body.is-stopped .readout__state{
+	border-color:var(--led-red);
+	color:#ff6b5c;
+}
+
+/* ---------------------------------------------------------------
+	CONFIDENCE RAMP
+	The reading averages every interval since the last reset, so it
+	tightens with each pass of the sequencer. The readout walks the
+	four key colours - dimmed, then full - one step per recalculation,
+	and settles on white once there is nothing left to gain. Read it
+	as: still red, still guessing; white, trust the number.
+	--------------------------------------------------------------- */
+
+.readout{ --readout-ink: var(--lcd-ink); }
+
+.readout[data-precision="0"]{ --readout-ink: color-mix(in srgb, #000 40%, var(--key-red)); }
+.readout[data-precision="1"]{ --readout-ink: var(--key-red); }
+.readout[data-precision="2"]{ --readout-ink: color-mix(in srgb, #000 40%, var(--key-orange)); }
+.readout[data-precision="3"]{ --readout-ink: var(--key-orange); }
+.readout[data-precision="4"]{ --readout-ink: color-mix(in srgb, #000 40%, var(--key-yellow)); }
+.readout[data-precision="5"]{ --readout-ink: var(--key-yellow); }
+.readout[data-precision="6"]{ --readout-ink: color-mix(in srgb, #000 40%, var(--key-ivory)); }
+.readout[data-precision="7"]{ --readout-ink: var(--key-ivory); }
+.readout[data-precision="8"]{ --readout-ink: #fff; }
+
+/* ---------------------------------------------------------------
+	STEP SEQUENCER
+	--------------------------------------------------------------- */
+
+.sequencer{
+	margin-top:clamp(18px, 2.6vw, 30px);
+	display:grid;
+	grid-template-columns:repeat(16, minmax(0, 1fr));
+	gap:clamp(4px, .75vw, 9px);
+}
+
+.step{
+	--key: var(--key-ivory);  /* overridden per step below */
+	--led: var(--led-red);
+	display:flex;
+	flex-direction:column;
+	align-items:stretch;
+	gap:clamp(4px, .7vw, 7px);
+}
+
+/* the number is printed on the panel above the key, not on it */
+.step__num{
+	font-size:clamp(9px, 1.2vw, 13px);
+	font-weight:700;
+	letter-spacing:.02em;
+	text-align:center;
+	font-variant-numeric:tabular-nums;
+	color:#c6c3bb;
+}
+
+.step__key{
+	position:relative;
+	display:block;
+	width:100%;
+	aspect-ratio:1 / 1.7;
+	border-radius:2px 2px 3px 3px;
+	box-shadow:
+		0 2px 0 rgba(0,0,0,.6),
+		0 5px 8px rgba(0,0,0,.45),
+		inset 0 1px 0 rgba(255,255,255,.5),
+		inset 0 -7px 12px rgba(0,0,0,.16);
+}
+
+.step__led{
+	position:absolute;
+	top:9%;
+	left:50%;
+	transform:translateX(-50%);
+	width:min(52%, 14px);
+	aspect-ratio:1;
+	border-radius:50%;
+	z-index:1;      /* a lit lamp spills over the moulded step */
+	background:var(--led-off);
+	box-shadow:
+		inset 0 1.5px 2px rgba(0,0,0,.75),
+		0 1px 0 rgba(255,255,255,.28);
+	transition:background .06s linear, box-shadow .06s linear;
+}
+
+.step.is-on .step__led{
+	background:var(--led);
+	box-shadow:
+		0 0 8px 1px color-mix(in srgb, var(--led) 85%, transparent),
+		0 0 22px 4px color-mix(in srgb, var(--led) 38%, transparent),
+		inset 0 0 3px rgba(255,255,255,.6);
+}
+
+/* ---------------------------------------------------------------
+	PER-STEP COLOR HOOKS
+	--key is the plastic of the key, --led the lamp on it. The machine
+	groups the keys four-and-four; the lamps are all red. To recolor a
+	step later, change its --led (or --key) here and nothing else — the
+	bevel, the relief and the glow are all derived from those two.
+	--------------------------------------------------------------- */
+
+.step--1  { --key: var(--key-red);    --led: var(--led-red); }
+.step--2  { --key: var(--key-red);    --led: var(--led-red); }
+.step--3  { --key: var(--key-red);    --led: var(--led-red); }
+.step--4  { --key: var(--key-red);    --led: var(--led-red); }
+.step--5  { --key: var(--key-orange); --led: var(--led-red); }
+.step--6  { --key: var(--key-orange); --led: var(--led-red); }
+.step--7  { --key: var(--key-orange); --led: var(--led-red); }
+.step--8  { --key: var(--key-orange); --led: var(--led-red); }
+.step--9  { --key: var(--key-yellow); --led: var(--led-red); }
+.step--10 { --key: var(--key-yellow); --led: var(--led-red); }
+.step--11 { --key: var(--key-yellow); --led: var(--led-red); }
+.step--12 { --key: var(--key-yellow); --led: var(--led-red); }
+.step--13 { --key: var(--key-ivory);  --led: var(--led-red); }
+.step--14 { --key: var(--key-ivory);  --led: var(--led-red); }
+.step--15 { --key: var(--key-ivory);  --led: var(--led-red); }
+.step--16 { --key: var(--key-ivory);  --led: var(--led-red); }
+
+/* ---------------------------------------------------------------
+	KEY RELIEF - desktop only
+	The key is moulded in two tiers. The shelf is a near-horizontal
+	surface, so it catches the light: it reads LIGHTER and less
+	saturated than the face, and its front edge is the brightest line
+	on the key. The face is steeper, sits at full --key, and lifts
+	again only where its bottom edge turns back towards the light.
+	There is no dark groove - the step reads purely as that bright lip
+	dropping to the darker face. Tones sampled off the reference photo.
+	--------------------------------------------------------------- */
+
+@media (min-width: 761px){
+
+	/* the shelf, ending in the lit front edge */
+	.step__key::before{
+		content:"";
+		position:absolute;
+		inset:0 0 calc(100% - var(--shelf)) 0;
+		border-radius:2px 2px 0 0;
+		background:linear-gradient(
+			180deg,
+			color-mix(in srgb, #000 24%, var(--key)) 0,
+			color-mix(in srgb, #fff 14%, var(--key)) 6%,
+			color-mix(in srgb, #fff 11%, var(--key)) 64%,
+			color-mix(in srgb, #fff 25%, var(--key)) 77%,
+			color-mix(in srgb, #fff 12%, var(--key)) 100%);
+	}
+
+	/* the finger face below the step */
+	.step__key::after{
+		content:"";
+		position:absolute;
+		inset:var(--shelf) 0 0 0;
+		border-radius:0 0 3px 3px;
+		background:linear-gradient(
+			180deg,
+			color-mix(in srgb, #fff 5%, var(--key)) 0,
+			color-mix(in srgb, #fff 3%, var(--key)) 14%,
+			color-mix(in srgb, #fff 13%, var(--key)) 73%,
+			color-mix(in srgb, #fff 18%, var(--key)) 95%,
+			color-mix(in srgb, #fff 15%, var(--key)) 100%);
+	}
+
+	/* the lamp, seated in its hole on the shelf */
+	.step__led{
+		top:var(--lamp-y);
+		width:min(21%, 13px);
+		transform:translate(-50%, -50%);
+		background:
+			radial-gradient(circle at 36% 30%, rgba(255,255,255,.34), rgba(255,255,255,0) 46%),
+			var(--led-off);
+		box-shadow:
+			0 0 0 1px rgba(0,0,0,.3),
+			inset 0 -1px 2px rgba(0,0,0,.45);
+	}
+
+	.step.is-on .step__led{
+		background:
+			radial-gradient(circle at 36% 30%, rgba(255,255,255,.5), rgba(255,255,255,0) 48%),
+			var(--led);
+	}
+}
+
+/* ---------------------------------------------------------------
+	WORDMARK
+	--------------------------------------------------------------- */
+
+.wordmark{
+	margin-top:clamp(18px, 2.6vw, 28px);
+	display:grid;
+	grid-template-columns:auto 1fr;
+	align-items:center;
+	gap:clamp(10px, 1.8vw, 18px);
+}
+
+.wordmark__name{
+	font-family:var(--brand);
+	font-size:clamp(19px, 3.1vw, 31px);
+	font-weight:600;
+	letter-spacing:.005em;
+	line-height:1;
+	color:var(--orange);
+}
+
+.wordmark__name span{
+	margin-left:.42em;
+	font-size:.78em;
+	font-weight:500;
+	letter-spacing:.02em;
+}
+
+.wordmark__rule{
+	align-self:end;
+	margin-bottom:.42em;
+	height:2px;
+	background:var(--orange);
+}
+
+.wordmark__sub{
+	grid-column:1 / -1;
+	justify-self:end;
+	margin-top:-2px;
+	font-size:clamp(10px, 1.5vw, 14px);
+	font-weight:400;
+	letter-spacing:.03em;
+	color:var(--ink);
+}
+
+/* ---------------------------------------------------------------
+	TRANSPORT SUB-PANEL
+	--------------------------------------------------------------- */
+
+.controls{
+	margin-top:clamp(12px, 1.8vw, 18px);
+	padding:clamp(12px, 1.9vw, 18px);
+	display:grid;
+	grid-template-columns:1.9fr 1fr;
+	align-items:center;
+	gap:clamp(12px, 2vw, 22px);
+	background:linear-gradient(180deg, var(--sub-panel-top), var(--sub-panel-bot));
+	border:1px solid #5f5d57;
+	border-radius:4px;
+	box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 5px rgba(0,0,0,.25);
+}
+
+.ctrl{
+	--key: var(--key-cream);
+	appearance:none;
+	cursor:pointer;
+	touch-action:manipulation;
+	user-select:none;
+	-webkit-user-select:none;
+	display:flex;
+	flex-direction:column;
+	align-items:center;
+	justify-content:center;
+	gap:3px;
+	width:100%;
+	padding:clamp(13px, 2vw, 19px) 12px;
+	border:1px solid rgba(0,0,0,.42);
+	border-radius:3px;
+	font-family:var(--panel-face);
+	font-size:clamp(15px, 2.2vw, 19px);
+	font-weight:700;
+	letter-spacing:.13em;
+	line-height:1.06;
+	color:#17120c;
+	box-shadow:
+		0 3px 0 rgba(0,0,0,.5),
+		0 5px 8px rgba(0,0,0,.35),
+		inset 0 1px 0 rgba(255,255,255,.55);
+	transition:transform .06s ease, box-shadow .06s ease, filter .1s linear;
+}
+
+.ctrl__hint{
+	font-size:9.5px;
+	font-weight:600;
+	letter-spacing:.2em;
+	opacity:.5;
+}
+
+.ctrl:active,
+.ctrl.is-hit{
+	transform:translateY(3px);
+	box-shadow:
+		0 0 0 rgba(0,0,0,.5),
+		0 2px 4px rgba(0,0,0,.4),
+		inset 0 1px 0 rgba(255,255,255,.4);
+	filter:brightness(1.07);
+}
+
+.ctrl:focus-visible{ outline:2px solid var(--orange); outline-offset:3px; }
+
+.ctrl--tap{ --key: var(--key-tan); }
+
+/* the transport key sits in its own bezel, as on the machine */
+.transport{
+	padding:5px;
+	border-radius:5px;
+	background:linear-gradient(180deg, #e2a465, #c9843f);
+	box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 2px 4px rgba(0,0,0,.35);
+}
+
+.ctrl--transport{
+	gap:0;
+	padding:clamp(9px, 1.5vw, 13px) 10px;
+}
+
+.ctrl--transport .line{
+	display:block;
+	width:100%;
+	text-align:center;
+}
+
+.ctrl--transport .line + .line{
+	margin-top:3px;
+	padding-top:3px;
+	border-top:1px solid rgba(0,0,0,.34);
+}
+
+.ctrl--transport.is-active{ --key: #f0705c; color:#2a0a05; }
+
+/* ---------------------------------------------------------------
+	COLOPHON
+	--------------------------------------------------------------- */
+
+.colophon{
+	margin-top:clamp(14px, 2.2vw, 22px);
+	padding-top:clamp(10px, 1.6vw, 14px);
+	border-top:1px solid rgba(255,255,255,.09);
+	display:flex;
+	align-items:flex-end;
+	justify-content:space-between;
+	gap:clamp(10px, 2vw, 28px);
+	font-size:clamp(10.5px, 1.1vw, 12px);
+	line-height:1.55;
+	color:var(--ink-dim);
+}
+
+.colophon p{
+	margin:0;
+	max-width:74ch;
+}
+
+.colophon a{
+	color:var(--orange);
+	text-decoration:none;
+	border-bottom:1px solid color-mix(in srgb, var(--orange) 40%, transparent);
+}
+
+.colophon a:hover{ border-bottom-color:var(--orange); }
+.colophon a:focus-visible{ outline:2px solid var(--orange); outline-offset:2px; }
+
+.colophon__by{
+	font-weight:700;
+	white-space:nowrap;
+}
+
+/* ---------------------------------------------------------------
+	MOBILE — the sixteen steps fall into four rows of four
+	--------------------------------------------------------------- */
+
+@media (max-width: 760px){
+	/* the chassis fills the screen: flush to the top, no page padding,
+		and squared off so no background shows at the corners */
+	body{ padding:0; align-items:flex-start; }
+	.unit{ min-height:100dvh; border-radius:0; display:flex; flex-direction:column; }
+	/* the colophon takes up the slack at the foot of a full-height chassis */
+	.colophon{ margin-top:auto; flex-direction:column; align-items:flex-start; gap:8px; }
+
+	.sequencer{
+		margin-top:12px;
+		grid-template-columns:repeat(4, minmax(0, 1fr));
+		gap:6px;
+	}
+
+	.step{ gap:3px; }
+	.step__key{ aspect-ratio:1 / 0.5; }
+	.step__led{ width:15px; }
+	.step__num{ font-size:11px; line-height:1.15; }
+
+	/* (3) tighter transport; both keys stay well above a 44px tap target */
+	.controls{
+		grid-template-columns:1fr;
+		margin-top:10px;
+		padding:9px;
+		gap:8px;
+	}
+	.ctrl{ padding:10px 12px; }
+	.ctrl--transport{ padding:7px 10px; }
+
+	/* (2) the meta column stays beside the digits rather than wrapping
+		onto its own row, which cost ~30px */
+	.readout{ padding:10px 12px; gap:10px; }
+	.readout__meta{ gap:3px; }
+
+	/* (1) decoration only - it costs ~68px of a phone screen */
+	.wordmark{ display:none; }
+}
+
+@media (prefers-reduced-motion: reduce){
+	*{ transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<main class="unit">
+	<span class="screw screw--tl"></span>
+	<span class="screw screw--tr"></span>
+	<span class="screw screw--bl"></span>
+	<span class="screw screw--br"></span>
+
+	<header class="unit__head">
+		<span class="brand">KONEY BEATCOUNTER</span>
+	</header>
+
+	<section class="readout" id="readout" data-precision="0">
+		<div class="readout__value" id="bpm" aria-live="polite" aria-label="Beats per minute">0</div>
+		<div class="readout__unit">BPM</div>
+		<div class="readout__meta">
+			<span class="readout__state" id="state">Ready</span>
+			<span id="taps">TAps 000</span>
+		</div>
+	</section>
+
+	<section class="sequencer" id="sequencer" role="img" aria-label="16 step sequencer"></section>
+
+	<div class="wordmark">
+		<span class="wordmark__name">Tempo Counter <span>BC-16</span></span>
+		<span class="wordmark__rule"></span>
+		<span class="wordmark__sub">Tap Averaged</span>
+	</div>
+
+	<section class="controls">
+		<button class="ctrl ctrl--tap" id="tap" type="button">
+			TAP
+			<span class="ctrl__hint">ENTER</span>
+		</button>
+		<div class="transport">
+			<button class="ctrl ctrl--transport" id="transport" type="button">
+				<span class="line">START</span>
+				<span class="line">STOP</span>
+			</button>
+		</div>
+	</section>
+
+	<footer class="colophon">
+		<p>
+			Tap along on each beat and it averages every interval since you started;
+			the reading is taken each time the sequencer completes a bar, and the colour
+			of the number tells you how many bars it has had to settle. Built after
+			<a href="https://m68k.aminet.net/package/mus/misc/Beatific11" rel="noopener"
+			target="_blank">Beatific</a>, Dan Cannon's 1996 BPM counter for the Commodore
+			Amiga, which is where RETURN, ESC and the running bar display come from -
+			redrawn here as sixteen steps.
+		</p>
+		<p class="colophon__by">
+			<a href="https://www.koney.org/" rel="noopener">www.koney.org</a>
+		</p>
+	</footer>
+</main>
+
+<script>
+(() => {
+	'use strict';
+
+	const STEPS = 16;
+	const MS_PER_MINUTE = 60000;
+	const FLASH_MS = 90;
+	const RAMP_STEPS = 8;   /* dim+full for each of the four key colours */
+
+	const el = {
+		sequencer: document.getElementById('sequencer'),
+		readout:   document.getElementById('readout'),
+		bpm:       document.getElementById('bpm'),
+		state:     document.getElementById('state'),
+		taps:      document.getElementById('taps'),
+		tap:       document.getElementById('tap'),
+		transport: document.getElementById('transport')
+	};
+
+	/* Each key carries its own .step--n colour hook. */
+	function buildKeys() {
+		const built = [];
+		for (let i = 1; i <= STEPS; i++) {
+			const key = document.createElement('div');
+			key.className = `step step--${i}`;
+			key.innerHTML =
+				`<span class="step__num">${i}</span>` +
+				'<span class="step__key"><span class="step__led"></span></span>';
+			el.sequencer.appendChild(key);
+			built.push(key);
+		}
+		return built;
+	}
+
+	/* running — false once START/STOP has frozen the average
+		step    — 0 puts every lamp out, otherwise 1..16
+		lastTap — the previous tap, null before the first one
+		taps    — taps registered since the last reset
+		total,n — running sum and count of the intervals between taps
+		bpm     — the last average written to the display */
+	const blankState = () => ({
+		running: true,
+		step:    0,
+		lastTap: null,
+		taps:    0,
+		total:   0,
+		n:       0,
+		bpm:     0,
+		recalcs: 0
+	});
+
+	const keys = buildKeys();
+	let s = blankState();
+
+	/* ---- display -------------------------------------------------- */
+
+	function stateLabel() {
+		if (!s.running) return 'Stopped';
+		return s.taps ? 'Counting' : 'Ready';
+	}
+
+	function render() {
+		keys.forEach((key, i) => {
+			/* every lamp up to the current step stays lit; wrapping back to
+				step 1 puts all sixteen out at once */
+			key.classList.toggle('is-on', i + 1 <= s.step);
+		});
+
+		/* one step along the colour ramp per recalculation, then white */
+		el.readout.dataset.precision = Math.min(s.recalcs, RAMP_STEPS);
+
+		el.bpm.textContent   = s.bpm;
+		el.taps.textContent  = `TAps ${String(s.taps).padStart(3, '0')}`;
+		el.state.textContent = stateLabel();
+
+		document.body.classList.toggle('is-stopped', !s.running);
+		el.transport.classList.toggle('is-active', !s.running);
+	}
+
+	function flash(node) {
+		node.classList.add('is-hit');
+		setTimeout(() => node.classList.remove('is-hit'), FLASH_MS);
+	}
+
+	/* ---- actions -------------------------------------------------- */
+
+	function tap() {
+		if (!s.running) return;								// the average is frozen
+
+		const now = performance.now();
+		if (s.lastTap !== null) {							// the first tap opens no interval
+			s.total += now - s.lastTap;
+			s.n++;
+		}
+		s.lastTap = now;
+		s.taps++;
+
+		s.step = (s.step % STEPS) + 1;				// 1..16, then wraps and clears
+
+		if (s.step === STEPS && s.n > 0) {		// the average is taken on step 16
+			s.bpm = Math.round(MS_PER_MINUTE / (s.total / s.n));
+			s.recalcs++;
+		}
+
+		flash(el.tap);
+		render();
+	}
+
+	function transport() {
+		if (s.running) {
+			s.running = false;									// hold the reading, stop averaging
+		} else {
+			s = blankState();										// pressed again: everything to zero
+		}
+		flash(el.transport);
+		render();
+	}
+
+	/* ---- input ---------------------------------------------------- */
+
+	el.tap.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+	el.transport.addEventListener('pointerdown', e => { e.preventDefault(); transport(); });
+
+	document.addEventListener('keydown', e => {
+		if (e.repeat) return;									// ignore the OS key auto-repeat
+		if (e.key === 'Enter') {
+			e.preventDefault();									// and stop a focused button firing too
+			tap();
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			transport();
+		}
+	});
+
+	render();
+})();
+</script>
+
+</body>
+</html>
