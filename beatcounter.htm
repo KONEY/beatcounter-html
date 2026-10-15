@@ -644,6 +644,19 @@ body.is-stopped .readout__state{
 
 	/* (1) decoration only - it costs ~68px of a phone screen */
 	.wordmark{ display:none; }
+
+	/* while counting, the page is pinned. A hurried tap often lands with
+		a little slide, which the browser would read as a pan: the page
+		scrolls and the key moves out from under the finger. touch-action
+		refuses the pan before it starts; overflow and overscroll-behavior
+		cover the rubber band and pull-to-refresh. The class sits on <html>
+		because that is where the viewport takes its scrolling from. The
+		script backs this up with a touchmove guard. */
+	html.is-counting{
+		overflow:hidden;
+		overscroll-behavior:none;
+		touch-action:none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -782,9 +795,12 @@ body.is-stopped .readout__state{
 
 		el.bpm.textContent   = s.bpm;
 		el.taps.textContent  = `TAps ${String(s.taps).padStart(3, '0')}`;
-		el.state.textContent = stateLabel();
+		const label = stateLabel();
+		el.state.textContent = label;
 
 		document.body.classList.toggle('is-stopped', !s.running);
+		/* on <html>, not body: the mobile stylesheet pins the viewport off it */
+		document.documentElement.classList.toggle('is-counting', label === 'Counting');
 		el.transport.classList.toggle('is-active', !s.running);
 	}
 
@@ -831,6 +847,16 @@ body.is-stopped .readout__state{
 
 	el.tap.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
 	el.transport.addEventListener('pointerdown', e => { e.preventDefault(); transport(); });
+
+	/* On a phone a tap that lands with a little slide must not scroll the
+		page while the count is running. The mobile stylesheet pins the page
+		off html.is-counting; this guard is for browsers that begin the pan
+		regardless (iOS Safari has scrolled straight through overflow:hidden).
+		Same breakpoint as the stylesheet. */
+	const mobile = matchMedia('(max-width: 760px)');
+	document.addEventListener('touchmove', e => {
+		if (mobile.matches && document.documentElement.classList.contains('is-counting')) e.preventDefault();
+	}, { passive: false });
 
 	document.addEventListener('keydown', e => {
 		if (e.repeat) return;									// ignore the OS key auto-repeat
